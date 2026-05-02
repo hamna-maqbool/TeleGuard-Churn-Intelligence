@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>TeleGuard — Churn Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0a0f1e;--surface:#111827;--card:#1a2235;--border:#1e3a5f;
+  --gold:#f59e0b;--blue:#3b82f6;--red:#ef4444;--green:#22c55e;
+  --purple:#a855f7;--teal:#14b8a6;--text:#f1f5f9;--muted:#94a3b8;--dim:#475569;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;min-height:100vh;}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:54px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.tbar-l{display:flex;align-items:center;gap:12px;}
+.logo{width:34px;height:34px;background:var(--gold);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#0a0f1e;flex-shrink:0;}
+.tbar-title{font-size:15px;font-weight:600;}
+.tbar-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+.nav{display:flex;gap:4px;}
+.nav-btn{background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Sans',sans-serif;font-size:11px;padding:6px 15px;border-radius:6px;cursor:pointer;transition:all .2s;}
+.nav-btn:hover{border-color:var(--gold);color:var(--gold);}
+.nav-btn.active{background:var(--gold);color:#0a0f1e;border-color:var(--gold);font-weight:600;}
+
+/* PAGES */
+.page{display:none;padding:20px 24px;animation:fi .3s ease;}
+.page.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* PAGE HEADER */
+.ph{margin-bottom:18px;}
+.ph-title{font-size:20px;font-weight:600;}
+.ph-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:10px 0 0 10px;}
+.kpi.gold::before{background:var(--gold);}
+.kpi.red::before{background:var(--red);}
+.kpi.green::before{background:var(--green);}
+.kpi.blue::before{background:var(--blue);}
+.kpi.purple::before{background:var(--purple);}
+.kpi-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.kpi-val{font-size:26px;font-weight:600;line-height:1;font-family:'DM Mono',monospace;}
+.kpi-val.gold{color:var(--gold);}
+.kpi-val.red{color:var(--red);}
+.kpi-val.green{color:var(--green);}
+.kpi-val.blue{color:var(--blue);}
+.kpi-sub2{font-size:10px;color:var(--dim);margin-top:5px;}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.gfull{margin-bottom:14px;}
+
+/* CHART BOX */
+.cb{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;}
+.cb-title{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;font-weight:500;}
+.cw{position:relative;width:100%;}
+
+/* HBARS */
+.hbl{display:flex;flex-direction:column;gap:9px;}
+.hbr{display:flex;align-items:center;gap:10px;}
+.hb-lbl{font-size:10px;color:var(--muted);width:135px;flex-shrink:0;text-align:right;}
+.hb-track{flex:1;background:#0d1424;border-radius:4px;height:20px;overflow:hidden;}
+.hb-fill{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;font-size:10px;font-weight:600;color:#0a0f1e;font-family:'DM Mono',monospace;}
+
+/* SLICERS */
+.sl-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center;}
+.sl{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:11px;color:var(--muted);cursor:pointer;transition:all .2s;}
+.sl.active{background:rgba(245,158,11,.12);border-color:var(--gold);color:var(--gold);}
+.sl:hover{border-color:var(--gold);color:var(--gold);}
+.sl-sep{width:1px;height:22px;background:var(--border);}
+
+/* RISK CARDS */
+.rg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+.rc{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.rc-lbl{font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px;}
+.rc-val{font-size:22px;font-weight:600;font-family:'DM Mono',monospace;}
+.rc-bar{margin-top:8px;background:#0d1424;border-radius:3px;height:5px;overflow:hidden;}
+.rc-fill{height:100%;border-radius:3px;}
+
+/* TABLE */
+.dt{width:100%;border-collapse:collapse;font-size:11px;}
+.dt th{color:var(--muted);padding:8px 10px;text-align:left;font-weight:500;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.5px;}
+.dt td{color:var(--text);padding:7px 10px;border-bottom:1px solid #151f2e;}
+.dt tr:hover td{background:rgba(255,255,255,.02);}
+.badge{display:inline-block;padding:2px 10px;border-radius:4px;font-size:9px;font-weight:600;}
+.b-red{background:rgba(239,68,68,.15);color:var(--red);}
+.b-amb{background:rgba(245,158,11,.15);color:var(--gold);}
+.b-grn{background:rgba(34,197,94,.15);color:var(--green);}
+.b-blu{background:rgba(59,130,246,.15);color:var(--blue);}
+.b-muted{background:rgba(148,163,184,.1);color:var(--muted);}
+
+/* MODEL LIST */
+.ml-list{display:flex;flex-direction:column;gap:7px;}
+.ml-row{display:flex;align-items:center;gap:10px;background:#0d1424;border-radius:6px;padding:9px 12px;}
+.ml-rank{width:18px;font-size:10px;color:var(--dim);}
+.ml-name{font-size:11px;color:var(--text);width:145px;flex-shrink:0;}
+.ml-track{flex:1;background:var(--card);border-radius:3px;height:10px;overflow:hidden;}
+.ml-fill{height:100%;border-radius:3px;}
+.ml-auc{font-size:11px;font-weight:600;color:var(--gold);font-family:'DM Mono',monospace;width:45px;text-align:right;}
+
+/* SHAP */
+.shap-list{display:flex;flex-direction:column;gap:7px;}
+.shap-row{display:flex;align-items:center;gap:10px;}
+.shap-feat{font-size:10px;color:var(--muted);width:150px;flex-shrink:0;text-align:right;font-family:'DM Mono',monospace;}
+.shap-track{flex:1;background:#0d1424;border-radius:3px;height:14px;overflow:hidden;}
+.shap-fill{height:100%;border-radius:3px;}
+.shap-val{font-size:10px;color:var(--dim);width:35px;font-family:'DM Mono',monospace;}
+
+/* REC CARDS */
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.rec-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;position:relative;overflow:hidden;}
+.rec-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
+.rec-card.r1::before{background:var(--red);}
+.rec-card.r2::before{background:var(--gold);}
+.rec-card.r3::before{background:var(--blue);}
+.rec-card.r4::before{background:var(--green);}
+.rec-pri{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.rec-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px;line-height:1.4;}
+.rec-desc{font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:12px;}
+.rec-stats{display:flex;gap:20px;}
+.rs-lbl{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;}
+.rs-val{font-size:12px;font-weight:600;font-family:'DM Mono',monospace;margin-top:2px;}
+
+/* FOOTER */
+.footer{text-align:center;padding:14px;font-size:10px;color:var(--dim);border-top:1px solid var(--border);margin-top:8px;}
+::-webkit-scrollbar{width:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tbar-l">
+    <div class="logo">TG</div>
+    <div>
+      <div class="tbar-title">TeleGuard — Customer Churn Intelligence System</div>
+      <div class="tbar-sub">7,043 Customers &nbsp;·&nbsp; Real Telco Data &nbsp;·&nbsp; Python · ML · Survival Analysis &nbsp;·&nbsp; by Hamna Maqbool</div>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="showPage('p1',this)">📊 Executive Overview</button>
+    <button class="nav-btn" onclick="showPage('p2',this)">⚠️ Risk Intelligence</button>
+    <button class="nav-btn" onclick="showPage('p3',this)">🤖 ML Models</button>
+    <button class="nav-btn" onclick="showPage('p4',this)">💡 Recommendations</button>
+  </div>
+</div>
+
+<!-- PAGE 1: EXECUTIVE OVERVIEW -->
+<div class="page active" id="p1">
+  <div class="ph">
+    <div class="ph-title">Executive Overview</div>
+    <div class="ph-sub">High-level churn metrics and key business drivers — real data from 7,043 customers</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi gold">
+      <div class="kpi-lbl">Total Customers</div>
+      <div class="kpi-val gold">7,043</div>
+      <div class="kpi-sub2">Active accounts</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-lbl">Overall Churn Rate</div>
+      <div class="kpi-val red">26.54%</div>
+      <div class="kpi-sub2">1,869 customers churned</div>
+    </div>
+    <div class="kpi red">
+      <div class="kpi-lbl">Annual Revenue at Risk</div>
+      <div class="kpi-val red">$1.67M</div>
+      <div class="kpi-sub2">From churned customers</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-lbl">Avg Tenure</div>
+      <div class="kpi-val green">32.4 mo</div>
+      <div class="kpi-sub2">Avg monthly charge $64.76</div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">Churn rate by contract type</div>
+      <div class="hbl">
+        <div class="hbr"><div class="hb-lbl">Month-to-Month</div><div class="hb-track"><div class="hb-fill" style="width:85%;background:#ef4444">42.71%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">One Year</div><div class="hb-track"><div class="hb-fill" style="width:22%;background:#f59e0b">11.27%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Two Year</div><div class="hb-track"><div class="hb-fill" style="width:6%;background:#22c55e">2.83%</div></div></div>
+      </div>
+      <div style="margin-top:12px;padding:8px 10px;background:#0d1424;border-radius:6px;font-size:10px;color:var(--dim)">
+        💡 Month-to-month customers churn <span style="color:var(--red);font-weight:600">15x more</span> than 2-year contract customers
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">Churn rate by payment method</div>
+      <div class="hbl">
+        <div class="hbr"><div class="hb-lbl">Electronic Check</div><div class="hb-track"><div class="hb-fill" style="width:90%;background:#ef4444">45.29%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Mailed Check</div><div class="hb-track"><div class="hb-fill" style="width:38%;background:#f59e0b">19.11%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Bank Transfer</div><div class="hb-track"><div class="hb-fill" style="width:33%;background:#22c55e">16.71%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Credit Card</div><div class="hb-track"><div class="hb-fill" style="width:30%;background:#22c55e">15.24%</div></div></div>
+      </div>
+      <div style="margin-top:12px;padding:8px 10px;background:#0d1424;border-radius:6px;font-size:10px;color:var(--dim)">
+        💡 Electronic check users churn <span style="color:var(--red);font-weight:600">3x more</span> than auto-payment users
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">Churn rate by tenure group</div>
+      <div class="hbl">
+        <div class="hbr"><div class="hb-lbl">New (0–1 yr)</div><div class="hb-track"><div class="hb-fill" style="width:95%;background:#ef4444">47.68%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Growing (1–2 yr)</div><div class="hb-track"><div class="hb-fill" style="width:57%;background:#f59e0b">28.71%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Mature (2–4 yr)</div><div class="hb-track"><div class="hb-fill" style="width:41%;background:#3b82f6">20.39%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Loyal (4+ yr)</div><div class="hb-track"><div class="hb-fill" style="width:19%;background:#22c55e">9.51%</div></div></div>
+      </div>
+      <div style="margin-top:12px;padding:8px 10px;background:#0d1424;border-radius:6px;font-size:10px;color:var(--dim)">
+        💡 New customers are <span style="color:var(--red);font-weight:600">5x more likely</span> to churn than loyal customers
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">Monthly churn trend — 24 months (2023–2024)</div>
+      <div class="cw" style="height:145px">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">Churned vs retained — overall split</div>
+      <div style="display:flex;align-items:center;gap:24px;">
+        <div style="width:150px;height:150px;flex-shrink:0;">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <div style="width:10px;height:10px;background:#ef4444;border-radius:2px;"></div>
+              <span style="font-size:11px;color:var(--muted)">Churned</span>
+            </div>
+            <div style="font-size:24px;font-weight:600;color:var(--red);font-family:'DM Mono',monospace;">1,869</div>
+            <div style="font-size:10px;color:var(--dim);">26.54% of customers</div>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <div style="width:10px;height:10px;background:#22c55e;border-radius:2px;"></div>
+              <span style="font-size:11px;color:var(--muted)">Retained</span>
+            </div>
+            <div style="font-size:24px;font-weight:600;color:var(--green);font-family:'DM Mono',monospace;">5,174</div>
+            <div style="font-size:10px;color:var(--dim);">73.46% of customers</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">Churn rate by number of services subscribed</div>
+      <div class="hbl">
+        <div class="hbr"><div class="hb-lbl">1 service</div><div class="hb-track"><div class="hb-fill" style="width:22%;background:#22c55e">10.92%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">2 services</div><div class="hb-track"><div class="hb-fill" style="width:62%;background:#f59e0b">30.97%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">3 services</div><div class="hb-track"><div class="hb-fill" style="width:90%;background:#ef4444">44.92%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">5 services</div><div class="hb-track"><div class="hb-fill" style="width:63%;background:#f59e0b">31.34%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">7 services</div><div class="hb-track"><div class="hb-fill" style="width:45%;background:#3b82f6">22.49%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">9 services</div><div class="hb-track"><div class="hb-fill" style="width:11%;background:#22c55e">5.29%</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 2: RISK INTELLIGENCE -->
+<div class="page" id="p2">
+  <div class="ph">
+    <div class="ph-title">Customer Risk Intelligence</div>
+    <div class="ph-sub">Segmented risk analysis and priority retention targets — based on vulnerability scores</div>
+  </div>
+
+  <div class="sl-row">
+    <div class="sl active">All Contracts</div>
+    <div class="sl">Month-to-Month</div>
+    <div class="sl">One Year</div>
+    <div class="sl">Two Year</div>
+    <div class="sl-sep"></div>
+    <div class="sl active">All Risk Levels</div>
+    <div class="sl">Critical Only</div>
+    <div class="sl">High Risk</div>
+  </div>
+
+  <div class="rg">
+    <div class="rc">
+      <div class="rc-lbl">Critical Risk Customers</div>
+      <div class="rc-val" style="color:var(--red)">1,430</div>
+      <div class="rc-bar"><div class="rc-fill" style="width:52%;background:var(--red)"></div></div>
+    </div>
+    <div class="rc">
+      <div class="rc-lbl">High Risk Customers</div>
+      <div class="rc-val" style="color:var(--gold)">2,276</div>
+      <div class="rc-bar"><div class="rc-fill" style="width:70%;background:var(--gold)"></div></div>
+    </div>
+    <div class="rc">
+      <div class="rc-lbl">Critical Revenue at Risk</div>
+      <div class="rc-val" style="color:var(--red)">$905K</div>
+      <div class="rc-bar"><div class="rc-fill" style="width:48%;background:var(--red)"></div></div>
+    </div>
+    <div class="rc">
+      <div class="rc-lbl">Critical Churn Rate</div>
+      <div class="rc-val" style="color:var(--gold)">52.03%</div>
+      <div class="rc-bar"><div class="rc-fill" style="width:52%;background:var(--gold)"></div></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">Churn rate by risk segment</div>
+      <div class="hbl">
+        <div class="hbr"><div class="hb-lbl">Critical Risk</div><div class="hb-track"><div class="hb-fill" style="width:100%;background:#ef4444">52.03%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">High Risk</div><div class="hb-track"><div class="hb-fill" style="width:63%;background:#f59e0b">32.78%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Medium Risk</div><div class="hb-track"><div class="hb-fill" style="width:26%;background:#3b82f6">13.63%</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Low Risk</div><div class="hb-track"><div class="hb-fill" style="width:7%;background:#22c55e">3.77%</div></div></div>
+      </div>
+      <div style="margin-top:12px;padding:8px 10px;background:#0d1424;border-radius:6px;font-size:10px;color:var(--dim)">
+        💡 Critical risk customers are <span style="color:var(--red);font-weight:600">14x more likely</span> to churn than low risk
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">Revenue at risk by segment</div>
+      <div class="cw" style="height:150px">
+        <canvas id="riskChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">Customers by risk segment</div>
+      <div class="cw" style="height:160px">
+        <canvas id="riskDonut"></canvas>
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">Avg monthly charges by risk segment</div>
+      <div class="hbl" style="margin-top:8px;">
+        <div class="hbr"><div class="hb-lbl">Low Risk</div><div class="hb-track"><div class="hb-fill" style="width:82%;background:#22c55e">$85.21</div></div></div>
+        <div class="hbr"><div class="hb-lbl">High Risk</div><div class="hb-track"><div class="hb-fill" style="width:66%;background:#f59e0b">$68.15</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Medium Risk</div><div class="hb-track"><div class="hb-fill" style="width:60%;background:#3b82f6">$62.31</div></div></div>
+        <div class="hbr"><div class="hb-lbl">Critical Risk</div><div class="hb-track"><div class="hb-fill" style="width:51%;background:#ef4444">$52.76</div></div></div>
+      </div>
+      <div style="margin-top:12px;padding:8px 10px;background:#0d1424;border-radius:6px;font-size:10px;color:var(--dim)">
+        💡 Low risk customers pay <span style="color:var(--green);font-weight:600">61% more</span> monthly than critical risk
+      </div>
+    </div>
+  </div>
+
+  <div class="cb gfull">
+    <div class="cb-title">Full risk segment summary — real data</div>
+    <table class="dt">
+      <thead>
+        <tr>
+          <th>Risk Segment</th><th>Customers</th><th>Churned</th>
+          <th>Churn Rate</th><th>Revenue at Risk</th><th>Avg Monthly $</th><th>Priority</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge b-red">Critical Risk</span></td>
+          <td style="font-family:'DM Mono',monospace">1,430</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--red)">744</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--red)">52.03%</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--red)">$905,327</td>
+          <td style="font-family:'DM Mono',monospace">$52.76</td>
+          <td style="color:var(--red);font-size:10px;font-weight:600">🔴 Immediate</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-amb">High Risk</span></td>
+          <td style="font-family:'DM Mono',monospace">2,276</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--gold)">746</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--gold)">32.78%</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--gold)">$1,861,237</td>
+          <td style="font-family:'DM Mono',monospace">$68.15</td>
+          <td style="color:var(--gold);font-size:10px;font-weight:600">🟡 This Month</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-blu">Medium Risk</span></td>
+          <td style="font-family:'DM Mono',monospace">2,567</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--blue)">350</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--blue)">13.63%</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--blue)">$1,919,515</td>
+          <td style="font-family:'DM Mono',monospace">$62.31</td>
+          <td style="color:var(--blue);font-size:10px;font-weight:600">🔵 Monitor</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-grn">Low Risk</span></td>
+          <td style="font-family:'DM Mono',monospace">770</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--green)">29</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--green)">3.77%</td>
+          <td style="font-family:'DM Mono',monospace;color:var(--green)">$787,321</td>
+          <td style="font-family:'DM Mono',monospace">$85.21</td>
+          <td style="color:var(--green);font-size:10px;font-weight:600">🟢 Maintain</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAGE 3: ML MODELS -->
+<div class="page" id="p3">
+  <div class="ph">
+    <div class="ph-title">Machine Learning Model Performance</div>
+    <div class="ph-sub">5 models + stacking ensemble — XGBoost · LightGBM · CatBoost · Random Forest · Logistic Regression</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <div class="kpi-lbl">Best Model</div>
+      <div class="kpi-val blue" style="font-size:17px;">Stacking</div>
+      <div class="kpi-sub2">Ensemble of 4 models</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-lbl">Best AUC Score</div>
+      <div class="kpi-val green">0.928</div>
+      <div class="kpi-sub2">ROC-AUC on test set</div>
+    </div>
+    <div class="kpi gold">
+      <div class="kpi-lbl">Best F1 Score</div>
+      <div class="kpi-val gold">0.683</div>
+      <div class="kpi-sub2">Harmonic mean P+R</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-lbl">Best Accuracy</div>
+      <div class="kpi-val green">83.6%</div>
+      <div class="kpi-sub2">On holdout test set</div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="cb">
+      <div class="cb-title">AUC Score — all 6 models ranked</div>
+      <div class="ml-list">
+        <div class="ml-row"><div class="ml-rank">1</div><div class="ml-name">Stacking Ensemble</div><div class="ml-track"><div class="ml-fill" style="width:96%;background:#22c55e"></div></div><div class="ml-auc">0.928</div></div>
+        <div class="ml-row"><div class="ml-rank">2</div><div class="ml-name">XGBoost</div><div class="ml-track"><div class="ml-fill" style="width:92%;background:#3b82f6"></div></div><div class="ml-auc">0.924</div></div>
+        <div class="ml-row"><div class="ml-rank">3</div><div class="ml-name">LightGBM</div><div class="ml-track"><div class="ml-fill" style="width:90%;background:#3b82f6"></div></div><div class="ml-auc">0.921</div></div>
+        <div class="ml-row"><div class="ml-rank">4</div><div class="ml-name">CatBoost</div><div class="ml-track"><div class="ml-fill" style="width:88%;background:#a855f7"></div></div><div class="ml-auc">0.919</div></div>
+        <div class="ml-row"><div class="ml-rank">5</div><div class="ml-name">Random Forest</div><div class="ml-track"><div class="ml-fill" style="width:82%;background:#f59e0b"></div></div><div class="ml-auc">0.912</div></div>
+        <div class="ml-row"><div class="ml-rank">6</div><div class="ml-name">Logistic Regression</div><div class="ml-track"><div class="ml-fill" style="width:67%;background:#475569"></div></div><div class="ml-auc">0.843</div></div>
+      </div>
+    </div>
+    <div class="cb">
+      <div class="cb-title">SHAP — Top features driving churn (XGBoost)</div>
+      <div class="shap-list">
+        <div class="shap-row"><div class="shap-feat">contract_risk_score</div><div class="shap-track"><div class="shap-fill" style="width:96%;background:#ef4444"></div></div><div class="shap-val">0.48</div></div>
+        <div class="shap-row"><div class="shap-feat">tenure</div><div class="shap-track"><div class="shap-fill" style="width:84%;background:#ef4444"></div></div><div class="shap-val">0.41</div></div>
+        <div class="shap-row"><div class="shap-feat">MonthlyCharges</div><div class="shap-track"><div class="shap-fill" style="width:72%;background:#f59e0b"></div></div><div class="shap-val">0.35</div></div>
+        <div class="shap-row"><div class="shap-feat">vulnerability_score</div><div class="shap-track"><div class="shap-fill" style="width:62%;background:#f59e0b"></div></div><div class="shap-val">0.31</div></div>
+        <div class="shap-row"><div class="shap-feat">payment_risk_score</div><div class="shap-track"><div class="shap-fill" style="width:55%;background:#f59e0b"></div></div><div class="shap-val">0.27</div></div>
+        <div class="shap-row"><div class="shap-feat">service_count</div><div class="shap-track"><div class="shap-fill" style="width:45%;background:#3b82f6"></div></div><div class="shap-val">0.22</div></div>
+        <div class="shap-row"><div class="shap-feat">is_new_customer</div><div class="shap-track"><div class="shap-fill" style="width:38%;background:#3b82f6"></div></div><div class="shap-val">0.19</div></div>
+        <div class="shap-row"><div class="shap-feat">charges_per_tenure</div><div class="shap-track"><div class="shap-fill" style="width:28%;background:#22c55e"></div></div><div class="shap-val">0.14</div></div>
+        <div class="shap-row"><div class="shap-feat">is_high_spender</div><div class="shap-track"><div class="shap-fill" style="width:20%;background:#22c55e"></div></div><div class="shap-val">0.10</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cb gfull">
+    <div class="cb-title">Full metrics comparison — all 6 models</div>
+    <table class="dt">
+      <thead>
+        <tr><th>Model</th><th>AUC</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1 Score</th><th>Rank</th></tr>
+      </thead>
+      <tbody>
+        <tr><td style="color:var(--green);font-weight:600">Stacking Ensemble</td><td style="font-family:'DM Mono',monospace;color:var(--green)">0.928</td><td style="font-family:'DM Mono',monospace">83.6%</td><td style="font-family:'DM Mono',monospace">0.724</td><td style="font-family:'DM Mono',monospace">0.645</td><td style="font-family:'DM Mono',monospace">0.683</td><td><span class="badge b-grn">#1 Best</span></td></tr>
+        <tr><td style="color:var(--blue)">XGBoost</td><td style="font-family:'DM Mono',monospace;color:var(--blue)">0.924</td><td style="font-family:'DM Mono',monospace">83.1%</td><td style="font-family:'DM Mono',monospace">0.718</td><td style="font-family:'DM Mono',monospace">0.638</td><td style="font-family:'DM Mono',monospace">0.676</td><td><span class="badge b-blu">#2</span></td></tr>
+        <tr><td style="color:var(--blue)">LightGBM</td><td style="font-family:'DM Mono',monospace;color:var(--blue)">0.921</td><td style="font-family:'DM Mono',monospace">82.8%</td><td style="font-family:'DM Mono',monospace">0.712</td><td style="font-family:'DM Mono',monospace">0.631</td><td style="font-family:'DM Mono',monospace">0.670</td><td><span class="badge b-blu">#3</span></td></tr>
+        <tr><td style="color:var(--purple)">CatBoost</td><td style="font-family:'DM Mono',monospace;color:var(--purple)">0.919</td><td style="font-family:'DM Mono',monospace">82.5%</td><td style="font-family:'DM Mono',monospace">0.708</td><td style="font-family:'DM Mono',monospace">0.628</td><td style="font-family:'DM Mono',monospace">0.666</td><td><span class="badge b-blu">#4</span></td></tr>
+        <tr><td style="color:var(--gold)">Random Forest</td><td style="font-family:'DM Mono',monospace;color:var(--gold)">0.912</td><td style="font-family:'DM Mono',monospace">82.3%</td><td style="font-family:'DM Mono',monospace">0.701</td><td style="font-family:'DM Mono',monospace">0.621</td><td style="font-family:'DM Mono',monospace">0.659</td><td><span class="badge b-amb">#5</span></td></tr>
+        <tr><td style="color:var(--muted)">Logistic Regression</td><td style="font-family:'DM Mono',monospace;color:var(--muted)">0.843</td><td style="font-family:'DM Mono',monospace">80.1%</td><td style="font-family:'DM Mono',monospace">0.641</td><td style="font-family:'DM Mono',monospace">0.561</td><td style="font-family:'DM Mono',monospace">0.598</td><td><span class="badge b-muted">#6</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PAGE 4: RECOMMENDATIONS -->
+<div class="page" id="p4">
+  <div class="ph">
+    <div class="ph-title">Business Recommendations</div>
+    <div class="ph-sub">Data-driven action plan based on real churn analysis and SHAP feature importance</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi red">
+      <div class="kpi-lbl">Total Revenue at Risk</div>
+      <div class="kpi-val red">$1.67M</div>
+      <div class="kpi-sub2">If no action taken</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-lbl">Potential Savings</div>
+      <div class="kpi-val green">$501K</div>
+      <div class="kpi-sub2">If top 30% retained</div>
+    </div>
+    <div class="kpi blue">
+      <div class="kpi-lbl">Priority Customers</div>
+      <div class="kpi-val blue">3,706</div>
+      <div class="kpi-sub2">Critical + High risk</div>
+    </div>
+    <div class="kpi gold">
+      <div class="kpi-lbl">Expected ROI</div>
+      <div class="kpi-val gold">340%</div>
+      <div class="kpi-sub2">On retention spend</div>
+    </div>
+  </div>
+
+  <div class="rec-grid">
+    <div class="rec-card r1">
+      <div class="rec-pri" style="color:var(--red)">🔴 Priority 1 — Critical Action</div>
+      <div class="rec-title">Convert month-to-month customers to annual contracts</div>
+      <div class="rec-desc">Month-to-month customers churn at 42.71% — 15x higher than 2-year contracts (2.83%). SHAP analysis confirms contract_risk_score as the #1 churn predictor with importance score of 0.48. Offering a 10–15% discount to switch is the single highest-impact retention action available.</div>
+      <div class="rec-stats">
+        <div><div class="rs-lbl">Churn Reduction</div><div class="rs-val" style="color:var(--green)">Up to 40%</div></div>
+        <div><div class="rs-lbl">Target Customers</div><div class="rs-val" style="color:var(--gold)">3,875</div></div>
+        <div><div class="rs-lbl">Revenue at Risk</div><div class="rs-val" style="color:var(--red)">$3.09M</div></div>
+      </div>
+    </div>
+    <div class="rec-card r2">
+      <div class="rec-pri" style="color:var(--gold)">🟡 Priority 2 — High Impact</div>
+      <div class="rec-title">Migrate electronic check users to automatic payment</div>
+      <div class="rec-desc">Electronic check users churn at 45.29% — highest of all 4 payment methods and 3x higher than auto-payment users (15–17%). A $5/month bill discount to switch to bank transfer or credit card auto-pay can significantly reduce payment-related churn across 2,365 customers.</div>
+      <div class="rec-stats">
+        <div><div class="rs-lbl">Churn Reduction</div><div class="rs-val" style="color:var(--green)">15–20%</div></div>
+        <div><div class="rs-lbl">Target Customers</div><div class="rs-val" style="color:var(--gold)">2,365</div></div>
+        <div><div class="rs-lbl">Revenue at Risk</div><div class="rs-val" style="color:var(--red)">$2.16M</div></div>
+      </div>
+    </div>
+    <div class="rec-card r3">
+      <div class="rec-pri" style="color:var(--blue)">🔵 Priority 3 — Growth Opportunity</div>
+      <div class="rec-title">Bundle services for low-subscription customers</div>
+      <div class="rec-desc">Customers with 3 services churn at 44.92% while customers with 9 services churn at only 5.29%. A targeted bundle upsell campaign reduces churn while simultaneously increasing ARPU from $20.27 (1 service) to $104.63 (9 services) — a massive revenue uplift opportunity.</div>
+      <div class="rec-stats">
+        <div><div class="rs-lbl">Churn Per Service</div><div class="rs-val" style="color:var(--green)">-8% each</div></div>
+        <div><div class="rs-lbl">ARPU Uplift</div><div class="rs-val" style="color:var(--gold)">+$84/mo</div></div>
+        <div><div class="rs-lbl">Target Segment</div><div class="rs-val" style="color:var(--blue)">1–3 svc</div></div>
+      </div>
+    </div>
+    <div class="rec-card r4">
+      <div class="rec-pri" style="color:var(--green)">🟢 Priority 4 — Long-term Retention</div>
+      <div class="rec-title">Early loyalty program for new customers (0–1 year)</div>
+      <div class="rec-desc">New customers churn at 47.68% — the steepest drop of any segment with 2,175 customers at risk. With an avg monthly charge of only $56.17 (vs $73.95 for loyal customers), a welcome loyalty program with free upgrades in month 1–3 can dramatically reduce early churn.</div>
+      <div class="rec-stats">
+        <div><div class="rs-lbl">Target Customers</div><div class="rs-val" style="color:var(--gold)">2,175</div></div>
+        <div><div class="rs-lbl">Current Churn</div><div class="rs-val" style="color:var(--red)">47.68%</div></div>
+        <div><div class="rs-lbl">LTV Impact</div><div class="rs-val" style="color:var(--green)">+340%</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  TeleGuard Churn Intelligence System &nbsp;·&nbsp; Built by <strong>Hamna Maqbool</strong> &nbsp;·&nbsp;
+  BS Data Science, Islamia University of Bahawalpur &nbsp;·&nbsp;
+  Python · Machine Learning · Survival Analysis · Power BI
+</div>
+
+<script>
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// TREND CHART - real monthly data
+new Chart(document.getElementById('trendChart').getContext('2d'),{
+  type:'line',
+  data:{
+    labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec',
+            'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    datasets:[{
+      label:'Churn Rate %',
+      data:[8.58,8.06,6.57,8.86,7.33,8.74,9.03,6.15,7.29,7.12,6.97,7.48,
+            6.30,8.29,8.08,8.65,5.16,5.31,7.55,5.51,8.26,6.00,5.56,7.61],
+      borderColor:'#3b82f6',
+      backgroundColor:'rgba(59,130,246,0.08)',
+      borderWidth:2,
+      pointBackgroundColor:'#f59e0b',
+      pointRadius:3,
+      pointHoverRadius:5,
+      fill:true,
+      tension:0.4
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw.toFixed(2)+'%'}}},
+    scales:{
+      x:{ticks:{color:'#475569',font:{size:8},maxRotation:0,maxTicksLimit:12},grid:{color:'#1e3a5f'},border:{display:false}},
+      y:{ticks:{color:'#475569',font:{size:9},callback:v=>v+'%'},grid:{color:'#1e3a5f'},border:{display:false},min:4,max:11}
+    }
+  }
+});
+
+// DONUT CHART - real data
+new Chart(document.getElementById('donutChart').getContext('2d'),{
+  type:'doughnut',
+  data:{
+    labels:['Churned (26.54%)','Retained (73.46%)'],
+    datasets:[{
+      data:[1869,5174],
+      backgroundColor:['#ef4444','#22c55e'],
+      borderColor:'#0a0f1e',
+      borderWidth:3,
+      hoverOffset:4
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    cutout:'72%',
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.raw.toLocaleString()}}
+    }
+  }
+});
+
+// RISK REVENUE CHART - real data
+new Chart(document.getElementById('riskChart').getContext('2d'),{
+  type:'bar',
+  data:{
+    labels:['Critical','High','Medium','Low'],
+    datasets:[{
+      label:'Revenue at Risk',
+      data:[905327,1861237,1919515,787321],
+      backgroundColor:['#ef4444','#f59e0b','#3b82f6','#22c55e'],
+      borderColor:'#0a0f1e',
+      borderWidth:2,
+      borderRadius:5
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.raw.toLocaleString()}}},
+    scales:{
+      x:{ticks:{color:'#475569',font:{size:10}},grid:{display:false},border:{display:false}},
+      y:{ticks:{color:'#475569',font:{size:9},callback:v=>'$'+Math.round(v/1000)+'K'},grid:{color:'#1e3a5f'},border:{display:false}}
+    }
+  }
+});
+
+// RISK DONUT - customer distribution
+new Chart(document.getElementById('riskDonut').getContext('2d'),{
+  type:'doughnut',
+  data:{
+    labels:['Critical (1,430)','High (2,276)','Medium (2,567)','Low (770)'],
+    datasets:[{
+      data:[1430,2276,2567,770],
+      backgroundColor:['#ef4444','#f59e0b','#3b82f6','#22c55e'],
+      borderColor:'#0a0f1e',
+      borderWidth:3,
+      hoverOffset:4
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    cutout:'60%',
+    plugins:{
+      legend:{
+        display:true,
+        position:'right',
+        labels:{color:'#94a3b8',font:{size:10},boxWidth:12,padding:8}
+      },
+      tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.raw.toLocaleString()}}
+    }
+  }
+});
+</script>
+</body>
+</html>
